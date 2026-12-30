@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unrailed train planner</title>
+<meta name="claude:search" content="An interactive calculator for the co-op railway game Unrailed 2. Build a train, set its speed, and see which wagon is the bottleneck, how often Storage needs refilling and how long the train survives if gathering stops. A blocky, game-like train sits above clear numbers and queueing theory formulas such as Little's law. Also: train builder, bottleneck calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@400;700;800&family=STIX+Two+Math&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <h1>Unrailed 2 train planner</h1>
+  <div class="tools">
+    <label for="speed">Speed, m/s<input id="speed" type="number" min="0" max="3" step="0.001" inputmode="decimal"></label>
+    <label for="trip">Secs between drop-offs<input id="trip" type="number" min="0" max="600" inputmode="numeric" placeholder="?"></label>
+    <label for="preset">Example<select id="preset"></select></label>
+    <button id="undo" type="button">Undo</button>
+  </div>
+</header>
+
+<div id="top">
+  <div id="scene" class="scroll"></div>
+  <section id="verdict" class="band" aria-label="How your train is doing">
+    <div aria-live="polite"><h2 id="headline"></h2><p id="reason"></p></div>
+    <div id="figures"></div>
+  </section>
+  <div id="tabs" class="band" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tab-build" aria-controls="build">Build</button>
+    <button type="button" role="tab" id="tab-buy" aria-controls="buy">What to buy</button>
+    <button type="button" role="tab" id="tab-maths" aria-controls="maths">Math</button>
+    <button type="button" role="tab" id="tab-run" aria-controls="run">My run</button>
+  </div>
+</div>
+
+<main>
+<section class="band" id="build" role="tabpanel" aria-labelledby="tab-build">
+  <div id="editor"></div>
+  <div id="adding" hidden>
+    <div class="bar"><h2>Add a wagon</h2><p class="hint" id="room"></p><button type="button" id="cancel">Cancel</button></div>
+    <div id="add"></div>
+  </div>
+  <div id="motor" hidden>
+    <h2>Engine</h2>
+    <div id="engines" class="picks" role="group" aria-label="Choose an engine"></div>
+    <p id="engineinfo"></p>
+    <div class="row"><label for="completed">Biomes completed</label><input id="completed" type="number" min="0" max="12" inputmode="numeric"></div>
+    <p class="hint">Each one adds a wagon space on most engines.</p>
+  </div>
+</section>
+
+<section class="band" id="buy" role="tabpanel" aria-labelledby="tab-buy" hidden>
+  <p class="lead">Every upgrade and extension that fits your train, ranked by gain per bolt.</p>
+  <div id="upgrades" class="three"></div>
+</section>
+
+<section class="band" id="maths" role="tabpanel" aria-labelledby="tab-maths" hidden>
+  <p class="lead">Based on Mor Harchol-Balter, <cite>Performance Modeling and Design of Computer Systems</cite>. Its laws describe long-run averages, so an uneven map doesn't break them, but they can't predict a bad streak.</p>
+  <div id="network"></div>
+  <div class="two">
+    <div><h3>How busy each wagon is</h3><div id="loads"></div></div>
+    <div><h3>What this doesn't know</h3>
+  <ul class="notes">
+    <li><b>Your map and your team.</b> It shows the rate you need, never the rate you'll manage.</li>
+    <li><b>Real speed.</b> The train speeds up when more track is laid ahead, but nobody has published by how much. This uses the speed shown in the game.</li>
+    <li><b>The track recipe.</b> It assumes 1 wood + 1 iron = 1 track, and separate wood and iron stacks in Storage. No source states either outright.</li>
+    <li><b>Compressed pieces in Storage.</b> It assumes each takes one place, counts as 5, and can't share a stack with normal pieces. The wiki confirms the 5, but not how Storage holds them. Under "What you have right now" in My run, count each one as 5.</li>
+    <li><b>Transfer time.</b> How fast Storage-Pull moves items isn't documented, so it counts as instant.</li>
+    <li><b>Missing data.</b> Speeds for Loco Labyrinth and the Underground Unit, stats for the Towcomotive, and how many levels a Supercharger wagon adds.</li>
+    <li><b>Where sources disagree.</b> Speed-Boost divides the time by 1 + 0.15 per copy here. Some wiki pages say "15% less" instead.</li>
+  </ul>
+    </div>
+  </div>
+  <div id="math"></div>
+</section>
+
+<section class="band" id="run" role="tabpanel" aria-labelledby="tab-run" hidden>
+  <div class="three">
+    <div><h3>Look up your speed</h3>
+      <div class="row">
+        <label for="players">Players</label><select id="players"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <label for="biome"><img id="biomepic" class="ico" src="img/biome-meadows.png" alt="" width="28" height="28">Biome</label><select id="biome"></select>
+        <label for="station">Station in this biome</label><input id="station" type="number" min="1" max="32" inputmode="numeric">
+      </div>
+      <p class="hint" id="speednote"></p></div>
+    <div><h3>What you have right now</h3>
+      <div class="row">
+        <label for="ahead"><img class="ico" src="img/track.png" alt="" width="28" height="28">Tracks laid ahead</label><input id="ahead" type="number" min="0" max="200" inputmode="numeric">
+        <label for="tracks"><img class="ico" src="img/track.png" alt="" width="28" height="28">Finished tracks</label><input id="tracks" type="number" min="0" max="200" inputmode="numeric">
+        <label for="wood"><img class="ico" src="img/wood.png" alt="" width="28" height="28">Wood</label><input id="wood" type="number" min="0" max="200" inputmode="numeric">
+        <label for="iron"><img class="ico" src="img/iron.png" alt="" width="28" height="28">Iron</label><input id="iron" type="number" min="0" max="200" inputmode="numeric">
+      </div></div>
+    <div><h3>What your team must bring in</h3><table id="needs"></table></div>
+  </div>
+</section>
+</main>
+<footer class="band"><p class="hint">Game values and icons from the <a href="https://wiki.unrailed.gg/index.php/U2_Wiki">Unrailed 2 Wiki</a>, shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The icons show the game's own art, which belongs to its developers. The train scene is original. A fan-made tool, not connected to the developers.</p></footer>
+<div id="tip" role="tooltip" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
